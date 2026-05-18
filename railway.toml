@@ -1,0 +1,12 @@
+# Railway deployment configuration
+# This file tells Railway how to build and run your Spring Boot app
+
+[build]
+builder = "NIXPACKS"
+
+[deploy]
+startCommand = "java -jar target/expense-tracker-0.0.1-SNAPSHOT.jar"
+healthcheckPath = "/api/categories"
+healthcheckTimeout = 300
+restartPolicyType = "ON_FAILURE"
+restartPolicyMaxRetries = 3
