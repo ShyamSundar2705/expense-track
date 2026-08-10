@@ -6,17 +6,13 @@ A full-stack web application for tracking student expenses, built with **Java Sp
 
 ---
 
-## 🚀 Live Demo
-
-> **[https://your-app-name.railway.app](https://your-app-name.railway.app)** ← Update after deployment
-
 ---
 
 ## 🛠️ Tech Stack
 
 | Layer        | Technology                              |
 |--------------|-----------------------------------------|
-| Backend      | Java 17, Spring Boot 3.2, Spring MVC   |
+| Backend      | Java 25, Spring Boot 3.5.0, Spring MVC   |
 | REST API     | Spring REST (RestController)            |
 | Database     | MySQL 8, JDBC (JdbcTemplate)            |
 | Frontend     | HTML5, CSS3, Bootstrap 5, JavaScript    |
@@ -76,6 +72,17 @@ expense-tracker/
 
 ---
 
+## 🏗️ Architecture
+
+Requests flow `controller → service → repository → MySQL`: `ExpenseController` handles
+HTTP and validation, `ExpenseService` holds business logic, and `ExpenseRepository`/
+`CategoryRepository` own the SQL. The layers are split for separation of concerns and so
+the service layer can be unit-tested with Mockito without a database. The frontend is a
+static Bootstrap/vanilla-JS SPA (`static/index.html`) that calls the `/api` REST endpoints
+directly — it is not server-rendered.
+
+---
+
 ## 🗄️ REST API Endpoints
 
 | Method   | Endpoint                  | Description              |
@@ -94,7 +101,7 @@ expense-tracker/
 ## ⚙️ Setup & Run Locally
 
 ### Prerequisites
-- Java 17+
+- Java 25+
 - Maven 3.8+
 - MySQL 8.0+
 
@@ -107,15 +114,21 @@ cd expense-tracker
 ### 2. Set up the database
 ```bash
 mysql -u root -p < src/main/resources/schema.sql
+# Optional: sample rows for local testing (dev seed only, not for production)
+mysql -u root -p < src/main/resources/data.sql
 ```
 
 ### 3. Configure database credentials
-Edit `src/main/resources/application.properties`:
-```properties
-spring.datasource.url=jdbc:mysql://localhost:3306/expense_tracker
-spring.datasource.username=root
-spring.datasource.password=your_password
+`application.properties` reads `DATABASE_URL`, `DATABASE_USERNAME`, and `DATABASE_PASSWORD`
+from the environment — there are no defaults, so credentials never live in source. Either
+export them:
+```bash
+export DATABASE_URL=jdbc:mysql://localhost:3306/expense_tracker
+export DATABASE_USERNAME=root
+export DATABASE_PASSWORD=your_password
 ```
+or create `src/main/resources/application-local.properties` (gitignored) with the same
+three properties and run with `--spring.profiles.active=local`.
 
 ### 4. Run the app
 ```bash
