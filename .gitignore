@@ -1,10 +1,12 @@
 # Maven
+
 target/
 !.mvn/wrapper/maven-wrapper.jar
 !**/src/main/**/target/
 !**/src/test/**/target/
 
 # IDE
+
 .idea/
 *.iws
 *.iml
@@ -12,14 +14,28 @@ target/
 .vscode/
 *.class
 
+# Claude
+
+.claude/
+CLAUDE.md
+
+# Prompts
+
+prompts/
+
 # Logs
+
 logs/
 *.log
 
 # OS
+
 .DS_Store
 Thumbs.db
 
 # Env / secrets
+
 application-local.properties
 *.env
+
+replacements.txt
