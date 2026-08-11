@@ -1,19 +1,22 @@
 package com.shyam.expensetracker.service;
 
+import com.shyam.expensetracker.dto.ExpenseRequest;
+import com.shyam.expensetracker.dto.ExpenseResponse;
+import com.shyam.expensetracker.mapper.ExpenseMapper;
 import com.shyam.expensetracker.model.Category;
 import com.shyam.expensetracker.model.Expense;
+import com.shyam.expensetracker.repository.CategoryRepository;
 import com.shyam.expensetracker.repository.ExpenseRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
-import java.util.Arrays;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.NoSuchElementException;
 import java.util.Optional;
@@ -22,24 +25,27 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
-/**
- * Unit tests for ExpenseService using JUnit 5 + Mockito.
- * Demonstrates test coverage as required by the JD.
- */
 @ExtendWith(MockitoExtension.class)
 class ExpenseServiceTest {
 
     @Mock
     private ExpenseRepository expenseRepository;
 
-    @InjectMocks
+    @Mock
+    private CategoryRepository categoryRepository;
+
+    private final ExpenseMapper expenseMapper = new ExpenseMapper();
+
     private ExpenseService expenseService;
 
     private Expense sampleExpense;
     private Category sampleCategory;
+    private ExpenseRequest sampleRequest;
 
     @BeforeEach
     void setUp() {
+        expenseService = new ExpenseService(expenseRepository, categoryRepository, expenseMapper);
+
         sampleCategory = new Category(1L, "Food", "🍕");
 
         sampleExpense = new Expense();
@@ -49,20 +55,23 @@ class ExpenseServiceTest {
         sampleExpense.setCategory(sampleCategory);
         sampleExpense.setExpenseDate(LocalDate.now());
         sampleExpense.setNotes("College canteen");
+        sampleExpense.setCreatedAt(LocalDateTime.now());
+
+        sampleRequest = new ExpenseRequest("Lunch", new BigDecimal("150.00"), 1L, LocalDate.now(), "College canteen");
     }
 
     // ---- getAllExpenses ----
 
     @Test
-    @DisplayName("Should return all expenses")
+    @DisplayName("Should return all expenses as responses")
     void testGetAllExpenses() {
-        List<Expense> mockList = Arrays.asList(sampleExpense);
-        when(expenseRepository.findAllByOrderByExpenseDateDesc()).thenReturn(mockList);
+        when(expenseRepository.findAllByOrderByExpenseDateDesc()).thenReturn(List.of(sampleExpense));
 
-        List<Expense> result = expenseService.getAllExpenses();
+        List<ExpenseResponse> result = expenseService.getAllExpenses();
 
         assertEquals(1, result.size());
-        assertEquals("Lunch", result.get(0).getTitle());
+        assertEquals("Lunch", result.get(0).title());
+        assertEquals("Food", result.get(0).categoryName());
         verify(expenseRepository, times(1)).findAllByOrderByExpenseDateDesc();
     }
 
@@ -71,7 +80,7 @@ class ExpenseServiceTest {
     void testGetAllExpenses_Empty() {
         when(expenseRepository.findAllByOrderByExpenseDateDesc()).thenReturn(List.of());
 
-        List<Expense> result = expenseService.getAllExpenses();
+        List<ExpenseResponse> result = expenseService.getAllExpenses();
 
         assertTrue(result.isEmpty());
     }
@@ -79,15 +88,17 @@ class ExpenseServiceTest {
     // ---- getExpenseById ----
 
     @Test
-    @DisplayName("Should return expense when valid ID given")
+    @DisplayName("Should return expense response when valid ID given")
     void testGetExpenseById_Found() {
         when(expenseRepository.findById(1L)).thenReturn(Optional.of(sampleExpense));
 
-        Expense result = expenseService.getExpenseById(1L);
+        ExpenseResponse result = expenseService.getExpenseById(1L);
 
         assertNotNull(result);
-        assertEquals(1L, result.getId());
-        assertEquals("Lunch", result.getTitle());
+        assertEquals(1L, result.id());
+        assertEquals("Lunch", result.title());
+        assertEquals(1L, result.categoryId());
+        assertEquals("🍕", result.categoryIcon());
     }
 
     @Test
@@ -102,63 +113,82 @@ class ExpenseServiceTest {
     // ---- createExpense ----
 
     @Test
-    @DisplayName("Should create and return expense")
+    @DisplayName("Should create and return expense response")
     void testCreateExpense_Success() {
+        when(categoryRepository.findById(1L)).thenReturn(Optional.of(sampleCategory));
         when(expenseRepository.save(any(Expense.class))).thenReturn(sampleExpense);
 
-        Expense result = expenseService.createExpense(sampleExpense);
+        ExpenseResponse result = expenseService.createExpense(sampleRequest);
 
         assertNotNull(result);
-        assertEquals("Lunch", result.getTitle());
-        verify(expenseRepository, times(1)).save(sampleExpense);
+        assertEquals("Lunch", result.title());
+        assertEquals("Food", result.categoryName());
+        verify(categoryRepository, times(1)).findById(1L);
+        verify(expenseRepository, times(1)).save(any(Expense.class));
+    }
+
+    @Test
+    @DisplayName("Should throw NoSuchElementException when category does not exist")
+    void testCreateExpense_CategoryNotFound() {
+        ExpenseRequest request = new ExpenseRequest("Lunch", new BigDecimal("150.00"), 99L, LocalDate.now(), null);
+        when(categoryRepository.findById(99L)).thenReturn(Optional.empty());
+
+        assertThrows(NoSuchElementException.class,
+            () -> expenseService.createExpense(request));
+        verify(expenseRepository, never()).save(any());
     }
 
     @Test
     @DisplayName("Should throw IllegalArgumentException when amount is zero")
     void testCreateExpense_ZeroAmount() {
-        sampleExpense.setAmount(BigDecimal.ZERO);
+        ExpenseRequest request = new ExpenseRequest("Lunch", BigDecimal.ZERO, 1L, LocalDate.now(), null);
 
         assertThrows(IllegalArgumentException.class,
-            () -> expenseService.createExpense(sampleExpense));
+            () -> expenseService.createExpense(request));
+        verify(categoryRepository, never()).findById(any());
         verify(expenseRepository, never()).save(any());
     }
 
     @Test
     @DisplayName("Should throw IllegalArgumentException when title is blank")
     void testCreateExpense_BlankTitle() {
-        sampleExpense.setTitle("  ");
+        ExpenseRequest request = new ExpenseRequest("  ", new BigDecimal("150.00"), 1L, LocalDate.now(), null);
 
         assertThrows(IllegalArgumentException.class,
-            () -> expenseService.createExpense(sampleExpense));
+            () -> expenseService.createExpense(request));
     }
 
     @Test
     @DisplayName("Should throw IllegalArgumentException when date is null")
     void testCreateExpense_NullDate() {
-        sampleExpense.setExpenseDate(null);
+        ExpenseRequest request = new ExpenseRequest("Lunch", new BigDecimal("150.00"), 1L, null, null);
 
         assertThrows(IllegalArgumentException.class,
-            () -> expenseService.createExpense(sampleExpense));
+            () -> expenseService.createExpense(request));
     }
 
     // ---- updateExpense ----
 
     @Test
-    @DisplayName("Should update and return updated expense")
+    @DisplayName("Should update and return updated expense response")
     void testUpdateExpense_Success() {
-        Expense updatedExpense = new Expense();
-        updatedExpense.setTitle("Updated Lunch");
-        updatedExpense.setAmount(new BigDecimal("200.00"));
-        updatedExpense.setCategory(sampleCategory);
-        updatedExpense.setExpenseDate(LocalDate.now());
+        ExpenseRequest updateRequest = new ExpenseRequest("Updated Lunch", new BigDecimal("200.00"), 1L, LocalDate.now(), null);
+        Expense savedUpdate = new Expense();
+        savedUpdate.setId(1L);
+        savedUpdate.setTitle("Updated Lunch");
+        savedUpdate.setAmount(new BigDecimal("200.00"));
+        savedUpdate.setCategory(sampleCategory);
+        savedUpdate.setExpenseDate(LocalDate.now());
 
         when(expenseRepository.findById(1L)).thenReturn(Optional.of(sampleExpense));
-        when(expenseRepository.save(any(Expense.class))).thenReturn(updatedExpense);
+        when(categoryRepository.findById(1L)).thenReturn(Optional.of(sampleCategory));
+        when(expenseRepository.save(any(Expense.class))).thenReturn(savedUpdate);
 
-        Expense result = expenseService.updateExpense(1L, updatedExpense);
+        ExpenseResponse result = expenseService.updateExpense(1L, updateRequest);
 
-        assertEquals("Updated Lunch", result.getTitle());
-        verify(expenseRepository, times(1)).save(updatedExpense);
+        assertEquals("Updated Lunch", result.title());
+        assertEquals(new BigDecimal("200.00"), result.amount());
+        verify(expenseRepository, times(1)).save(any(Expense.class));
     }
 
     @Test
@@ -167,7 +197,7 @@ class ExpenseServiceTest {
         when(expenseRepository.findById(99L)).thenReturn(Optional.empty());
 
         assertThrows(NoSuchElementException.class,
-            () -> expenseService.updateExpense(99L, sampleExpense));
+            () -> expenseService.updateExpense(99L, sampleRequest));
     }
 
     // ---- deleteExpense ----
