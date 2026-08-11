@@ -5,10 +5,10 @@ import com.shyam.expensetracker.repository.ExpenseRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.util.List;
-import java.util.Map;
 import java.util.NoSuchElementException;
 
 /**
@@ -16,6 +16,7 @@ import java.util.NoSuchElementException;
  * Separates concerns between controller and repository.
  */
 @Service
+@Transactional(readOnly = true)
 public class ExpenseService {
 
     private static final Logger logger = LoggerFactory.getLogger(ExpenseService.class);
@@ -28,7 +29,7 @@ public class ExpenseService {
 
     public List<Expense> getAllExpenses() {
         logger.info("Retrieving all expenses");
-        return expenseRepository.findAll();
+        return expenseRepository.findAllByOrderByExpenseDateDesc();
     }
 
     public Expense getExpenseById(Long id) {
@@ -38,38 +39,38 @@ public class ExpenseService {
     }
 
     public List<Expense> getExpensesByCategory(Long categoryId) {
-        return expenseRepository.findByCategory(categoryId);
+        return expenseRepository.findByCategory_IdOrderByExpenseDateDesc(categoryId);
     }
 
+    @Transactional
     public Expense createExpense(Expense expense) {
         logger.info("Creating expense: {}", expense);
         validateExpense(expense);
         return expenseRepository.save(expense);
     }
 
+    @Transactional
     public Expense updateExpense(Long id, Expense expense) {
         logger.info("Updating expense id={}", id);
-        // Ensure the expense exists first
-        getExpenseById(id);
-        expense.setId(id);
+        Expense existing = getExpenseById(id);
+        expense.setId(existing.getId());
         validateExpense(expense);
-        int rows = expenseRepository.update(expense);
-        if (rows == 0) throw new NoSuchElementException("Update failed for id: " + id);
-        return expenseRepository.findById(id).orElseThrow();
+        return expenseRepository.save(expense);
     }
 
+    @Transactional
     public void deleteExpense(Long id) {
         logger.warn("Deleting expense id={}", id);
-        getExpenseById(id); // throws if not found
-        expenseRepository.delete(id);
+        Expense existing = getExpenseById(id); // throws if not found
+        expenseRepository.delete(existing);
     }
 
     public BigDecimal getMonthlyTotal() {
-        return expenseRepository.getMonthlyTotal();
+        return expenseRepository.monthlyTotal();
     }
 
-    public List<Map<String, Object>> getMonthlySummary(int month, int year) {
-        return expenseRepository.getMonthlySummary(month, year);
+    public List<ExpenseRepository.CategorySummary> getMonthlySummary(int month, int year) {
+        return expenseRepository.monthlySummary(month, year);
     }
 
     // ---- Private validation ----

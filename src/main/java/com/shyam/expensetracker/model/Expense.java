@@ -1,6 +1,16 @@
 package com.shyam.expensetracker.model;
 
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.FetchType;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
+import jakarta.persistence.Table;
 import jakarta.validation.constraints.*;
+
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -9,8 +19,12 @@ import java.time.LocalDateTime;
  * Expense entity representing a student's spending record.
  * Maps to the 'expenses' table in MySQL.
  */
+@Entity
+@Table(name = "expenses")
 public class Expense {
 
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
     @NotBlank(message = "Title is required")
@@ -22,31 +36,35 @@ public class Expense {
     private BigDecimal amount;
 
     @NotNull(message = "Category is required")
-    private Long categoryId;
-
-    // Populated via JOIN - not stored in expenses table
-    private String categoryName;
-    private String categoryIcon;
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "category_id")
+    private Category category;
 
     @NotNull(message = "Date is required")
+    @Column(name = "expense_date")
     private LocalDate expenseDate;
 
     @Size(max = 255, message = "Notes must be under 255 characters")
     private String notes;
 
+    // insertable/updatable = false: MySQL's DEFAULT CURRENT_TIMESTAMP / ON UPDATE
+    // CURRENT_TIMESTAMP own these columns; Hibernate must not send explicit NULLs.
+    @Column(name = "created_at", insertable = false, updatable = false)
     private LocalDateTime createdAt;
+
+    @Column(name = "updated_at", insertable = false, updatable = false)
     private LocalDateTime updatedAt;
 
     // ---- Constructors ----
 
     public Expense() {}
 
-    public Expense(Long id, String title, BigDecimal amount, Long categoryId,
+    public Expense(Long id, String title, BigDecimal amount, Category category,
                    LocalDate expenseDate, String notes) {
         this.id = id;
         this.title = title;
         this.amount = amount;
-        this.categoryId = categoryId;
+        this.category = category;
         this.expenseDate = expenseDate;
         this.notes = notes;
     }
@@ -62,14 +80,8 @@ public class Expense {
     public BigDecimal getAmount() { return amount; }
     public void setAmount(BigDecimal amount) { this.amount = amount; }
 
-    public Long getCategoryId() { return categoryId; }
-    public void setCategoryId(Long categoryId) { this.categoryId = categoryId; }
-
-    public String getCategoryName() { return categoryName; }
-    public void setCategoryName(String categoryName) { this.categoryName = categoryName; }
-
-    public String getCategoryIcon() { return categoryIcon; }
-    public void setCategoryIcon(String categoryIcon) { this.categoryIcon = categoryIcon; }
+    public Category getCategory() { return category; }
+    public void setCategory(Category category) { this.category = category; }
 
     public LocalDate getExpenseDate() { return expenseDate; }
     public void setExpenseDate(LocalDate expenseDate) { this.expenseDate = expenseDate; }
@@ -86,6 +98,7 @@ public class Expense {
     @Override
     public String toString() {
         return "Expense{id=" + id + ", title='" + title + "', amount=" + amount +
-               ", categoryId=" + categoryId + ", date=" + expenseDate + "}";
+               ", categoryId=" + (category != null ? category.getId() : null) +
+               ", date=" + expenseDate + "}";
     }
 }

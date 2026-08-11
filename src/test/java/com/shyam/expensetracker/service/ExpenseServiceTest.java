@@ -1,5 +1,6 @@
 package com.shyam.expensetracker.service;
 
+import com.shyam.expensetracker.model.Category;
 import com.shyam.expensetracker.model.Expense;
 import com.shyam.expensetracker.repository.ExpenseRepository;
 import org.junit.jupiter.api.BeforeEach;
@@ -35,14 +36,17 @@ class ExpenseServiceTest {
     private ExpenseService expenseService;
 
     private Expense sampleExpense;
+    private Category sampleCategory;
 
     @BeforeEach
     void setUp() {
+        sampleCategory = new Category(1L, "Food", "🍕");
+
         sampleExpense = new Expense();
         sampleExpense.setId(1L);
         sampleExpense.setTitle("Lunch");
         sampleExpense.setAmount(new BigDecimal("150.00"));
-        sampleExpense.setCategoryId(1L);
+        sampleExpense.setCategory(sampleCategory);
         sampleExpense.setExpenseDate(LocalDate.now());
         sampleExpense.setNotes("College canteen");
     }
@@ -53,19 +57,19 @@ class ExpenseServiceTest {
     @DisplayName("Should return all expenses")
     void testGetAllExpenses() {
         List<Expense> mockList = Arrays.asList(sampleExpense);
-        when(expenseRepository.findAll()).thenReturn(mockList);
+        when(expenseRepository.findAllByOrderByExpenseDateDesc()).thenReturn(mockList);
 
         List<Expense> result = expenseService.getAllExpenses();
 
         assertEquals(1, result.size());
         assertEquals("Lunch", result.get(0).getTitle());
-        verify(expenseRepository, times(1)).findAll();
+        verify(expenseRepository, times(1)).findAllByOrderByExpenseDateDesc();
     }
 
     @Test
     @DisplayName("Should return empty list when no expenses exist")
     void testGetAllExpenses_Empty() {
-        when(expenseRepository.findAll()).thenReturn(List.of());
+        when(expenseRepository.findAllByOrderByExpenseDateDesc()).thenReturn(List.of());
 
         List<Expense> result = expenseService.getAllExpenses();
 
@@ -142,20 +146,19 @@ class ExpenseServiceTest {
     @Test
     @DisplayName("Should update and return updated expense")
     void testUpdateExpense_Success() {
-        when(expenseRepository.findById(1L)).thenReturn(Optional.of(sampleExpense));
-        when(expenseRepository.update(any(Expense.class))).thenReturn(1);
-
         Expense updatedExpense = new Expense();
         updatedExpense.setTitle("Updated Lunch");
         updatedExpense.setAmount(new BigDecimal("200.00"));
-        updatedExpense.setCategoryId(1L);
+        updatedExpense.setCategory(sampleCategory);
         updatedExpense.setExpenseDate(LocalDate.now());
 
-        when(expenseRepository.findById(1L)).thenReturn(Optional.of(updatedExpense));
+        when(expenseRepository.findById(1L)).thenReturn(Optional.of(sampleExpense));
+        when(expenseRepository.save(any(Expense.class))).thenReturn(updatedExpense);
 
         Expense result = expenseService.updateExpense(1L, updatedExpense);
 
         assertEquals("Updated Lunch", result.getTitle());
+        verify(expenseRepository, times(1)).save(updatedExpense);
     }
 
     @Test
@@ -173,10 +176,9 @@ class ExpenseServiceTest {
     @DisplayName("Should delete expense successfully")
     void testDeleteExpense_Success() {
         when(expenseRepository.findById(1L)).thenReturn(Optional.of(sampleExpense));
-        when(expenseRepository.delete(1L)).thenReturn(1);
 
         assertDoesNotThrow(() -> expenseService.deleteExpense(1L));
-        verify(expenseRepository, times(1)).delete(1L);
+        verify(expenseRepository, times(1)).delete(sampleExpense);
     }
 
     @Test
