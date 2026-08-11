@@ -1,7 +1,8 @@
 package com.shyam.expensetracker.controller;
 
+import com.shyam.expensetracker.dto.ExpenseRequest;
+import com.shyam.expensetracker.dto.ExpenseResponse;
 import com.shyam.expensetracker.model.Category;
-import com.shyam.expensetracker.model.Expense;
 import com.shyam.expensetracker.repository.CategoryRepository;
 import com.shyam.expensetracker.service.ExpenseService;
 import jakarta.validation.Valid;
@@ -15,12 +16,9 @@ import java.time.LocalDate;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.NoSuchElementException;
 
 /**
  * REST Controller exposing CRUD endpoints for expenses.
- * Demonstrates Spring REST as required by the JD.
- *
  * Base URL: /api/expenses
  */
 @RestController
@@ -40,10 +38,10 @@ public class ExpenseController {
 
     // ---- GET all expenses ----
     @GetMapping("/expenses")
-    public ResponseEntity<List<Expense>> getAllExpenses(
+    public ResponseEntity<List<ExpenseResponse>> getAllExpenses(
             @RequestParam(required = false) Long categoryId) {
         logger.info("GET /api/expenses categoryId={}", categoryId);
-        List<Expense> expenses = (categoryId != null)
+        List<ExpenseResponse> expenses = (categoryId != null)
             ? expenseService.getExpensesByCategory(categoryId)
             : expenseService.getAllExpenses();
         return ResponseEntity.ok(expenses);
@@ -51,38 +49,36 @@ public class ExpenseController {
 
     // ---- GET single expense ----
     @GetMapping("/expenses/{id}")
-    public ResponseEntity<Expense> getExpenseById(@PathVariable Long id) {
+    public ResponseEntity<ExpenseResponse> getExpenseById(@PathVariable Long id) {
         logger.info("GET /api/expenses/{}", id);
-        Expense expense = expenseService.getExpenseById(id);
+        ExpenseResponse expense = expenseService.getExpenseById(id);
         return ResponseEntity.ok(expense);
     }
 
     // ---- POST create expense ----
     @PostMapping("/expenses")
-    public ResponseEntity<Expense> createExpense(@Valid @RequestBody Expense expense) {
-        logger.info("POST /api/expenses - {}", expense.getTitle());
-        Expense created = expenseService.createExpense(expense);
+    public ResponseEntity<ExpenseResponse> createExpense(@Valid @RequestBody ExpenseRequest request) {
+        logger.info("POST /api/expenses - {}", request.title());
+        ExpenseResponse created = expenseService.createExpense(request);
         return ResponseEntity.status(HttpStatus.CREATED).body(created);
     }
 
     // ---- PUT update expense ----
     @PutMapping("/expenses/{id}")
-    public ResponseEntity<Expense> updateExpense(
+    public ResponseEntity<ExpenseResponse> updateExpense(
             @PathVariable Long id,
-            @Valid @RequestBody Expense expense) {
+            @Valid @RequestBody ExpenseRequest request) {
         logger.info("PUT /api/expenses/{}", id);
-        Expense updated = expenseService.updateExpense(id, expense);
+        ExpenseResponse updated = expenseService.updateExpense(id, request);
         return ResponseEntity.ok(updated);
     }
 
     // ---- DELETE expense ----
     @DeleteMapping("/expenses/{id}")
-    public ResponseEntity<Map<String, String>> deleteExpense(@PathVariable Long id) {
+    public ResponseEntity<Void> deleteExpense(@PathVariable Long id) {
         logger.warn("DELETE /api/expenses/{}", id);
         expenseService.deleteExpense(id);
-        Map<String, String> response = new HashMap<>();
-        response.put("message", "Expense deleted successfully");
-        return ResponseEntity.ok(response);
+        return ResponseEntity.noContent().build();
     }
 
     // ---- GET all categories ----
@@ -106,21 +102,5 @@ public class ExpenseController {
         summary.put("month", m);
         summary.put("year", y);
         return ResponseEntity.ok(summary);
-    }
-
-    // ---- Global Exception Handlers ----
-
-    @ExceptionHandler(NoSuchElementException.class)
-    public ResponseEntity<Map<String, String>> handleNotFound(NoSuchElementException ex) {
-        logger.error("Not found: {}", ex.getMessage());
-        return ResponseEntity.status(HttpStatus.NOT_FOUND)
-            .body(Map.of("error", ex.getMessage()));
-    }
-
-    @ExceptionHandler(IllegalArgumentException.class)
-    public ResponseEntity<Map<String, String>> handleBadRequest(IllegalArgumentException ex) {
-        logger.error("Bad request: {}", ex.getMessage());
-        return ResponseEntity.status(HttpStatus.BAD_REQUEST)
-            .body(Map.of("error", ex.getMessage()));
     }
 }

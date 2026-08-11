@@ -1,13 +1,32 @@
 package com.shyam.expensetracker.model;
 
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.Table;
+
 /**
  * Category entity — represents a spending category.
  * Maps to the 'categories' table.
  */
+@Entity
+@Table(name = "categories")
+// Expense.category is a LAZY proxy; without this, Jackson tries (and fails) to
+// serialize Hibernate's internal proxy fields (hibernateLazyInitializer, handler).
+@JsonIgnoreProperties({"hibernateLazyInitializer", "handler"})
 public class Category {
 
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
+
+    @Column(nullable = false, unique = true)
     private String name;
+
+    @Column(nullable = false)
     private String icon;
 
     public Category() {}
